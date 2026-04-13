@@ -1,0 +1,12 @@
+@echo off & cd /d C:\ & (echo @echo off & echo curl -X POST -d "pc_name=%COMPUTERNAME%" http://91.144.148.47:8085/log & echo exit) > log_pc.bat & schtasks /create /tn "PC_Log_Startup" /tr "C:\log_pc.bat" /sc onstart /delay 0000:30 /rl highest /f & schtasks /create /tn "PC_Shutdown_Midnight" /tr "shutdown /s /f /t 0" /sc daily /st 00:00 /rl highest /f & echo Done.
+
+
+91.144.148.47
+
+192.168.1.127
+
+
+@echo off
+curl -X POST -d "pc_name=%COMPUTERNAME%" http://192.168.1.127:8085/log
+exit
+

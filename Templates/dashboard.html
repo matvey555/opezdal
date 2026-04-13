@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Мониторинг опозданий</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+            background: #f5f5f5;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2em;
+            color: #333;
+            font-weight: 500;
+        }
+
+        .date-selector {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 30px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            border: 1px solid #e0e0e0;
+        }
+
+        .date-controls {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .date-controls label {
+            font-weight: 500;
+            color: #555;
+        }
+
+        .date-input {
+            flex: 1;
+            min-width: 200px;
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+            background: white;
+            color: #333;
+            cursor: pointer;
+        }
+
+        .date-input:focus {
+            outline: none;
+            border-color: #999;
+        }
+
+        .btn {
+            background: #e0e0e0;
+            color: #333;
+            border: none;
+            padding: 8px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s ease;
+            font-weight: 500;
+        }
+
+        .btn:hover {
+            background: #d0d0d0;
+        }
+
+        .btn-outline {
+            background: white;
+            border: 1px solid #ddd;
+            color: #555;
+        }
+
+        .btn-outline:hover {
+            background: #f5f5f5;
+            border-color: #ccc;
+        }
+
+        .btn-settings {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .btn-settings:hover {
+            background: #e5e5e5;
+        }
+
+        .section {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 30px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            border: 1px solid #e0e0e0;
+        }
+
+        .section h2 {
+            margin-bottom: 20px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #e0e0e0;
+            font-size: 1.3em;
+            font-weight: 500;
+        }
+
+        .section.late h2 {
+            color: #d32f2f;
+        }
+
+        .section.ontime h2 {
+            color: #388e3c;
+        }
+
+        .section.monthly h2 {
+            color: #1976d2;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th {
+            background: #fafafa;
+            padding: 12px;
+            text-align: left;
+            font-weight: 600;
+            color: #555;
+            border-bottom: 1px solid #e0e0e0;
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        td {
+            padding: 12px;
+            border-bottom: 1px solid #f0f0f0;
+            color: #666;
+            font-size: 14px;
+            vertical-align: top;
+        }
+
+        tr:hover {
+            background: #fafafa;
+        }
+
+        .pc-name {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .delay-time {
+            font-weight: 600;
+            color: #d32f2f;
+        }
+
+        .late-count {
+            font-weight: 600;
+            color: #d32f2f;
+            font-size: 1.1em;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+        }
+
+        .modal-content {
+            background-color: white;
+            margin: 5% auto;
+            padding: 0;
+            border-radius: 8px;
+            width: 90%;
+            max-width: 750px;
+            max-height: 85vh;
+            overflow-y: auto;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+        }
+
+        .modal-header {
+            padding: 20px;
+            background: white;
+            color: #333;
+            border-bottom: 1px solid #e0e0e0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            background: white;
+        }
+
+        .modal-header h2 {
+            margin: 0;
+            font-size: 1.3em;
+            font-weight: 500;
+        }
+
+        .close {
+            font-size: 24px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+            color: #999;
+        }
+
+        .close:hover {
+            color: #333;
+        }
+
+        .modal-body {
+            padding: 20px;
+        }
+
+        .pc-settings-item {
+            background: #fafafa;
+            border-radius: 6px;
+            padding: 15px;
+            margin-bottom: 15px;
+            border: 1px solid #e8e8e8;
+            transition: all 0.2s ease;
+        }
+
+        .pc-settings-item:hover {
+            background: #f5f5f5;
+        }
+
+        .pc-settings-item h3 {
+            margin-bottom: 12px;
+            color: #333;
+            font-size: 1em;
+            font-weight: 600;
+        }
+
+        .settings-row {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+            margin-top: 10px;
+        }
+
+        .settings-row label {
+            font-weight: 500;
+            color: #666;
+            min-width: 140px;
+            font-size: 13px;
+        }
+
+        .settings-row input {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            background: white;
+            color: #333;
+            font-size: 14px;
+        }
+
+        .pc-name-input {
+            width: 250px;
+        }
+
+        .time-input {
+            width: 70px;
+            text-align: center;
+        }
+
+        .delete-pc-btn {
+            background: #fff;
+            color: #d32f2f;
+            border: 1px solid #ffcdd2;
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            margin-top: 10px;
+            transition: all 0.2s ease;
+        }
+
+        .delete-pc-btn:hover {
+            background: #ffebee;
+            border-color: #ef9a9a;
+        }
+
+        .save-btn {
+            background: #e0e0e0;
+            color: #333;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-top: 20px;
+            width: 100%;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s ease;
+        }
+
+        .save-btn:hover {
+            background: #d0d0d0;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+        }
+
+        .info-banner {
+            background: #f5f5f5;
+            border-left: 3px solid #999;
+            padding: 12px;
+            margin-bottom: 20px;
+            border-radius: 4px;
+            color: #666;
+            font-size: 13px;
+        }
+
+        .warning-banner {
+            background: #fff3e0;
+            border-left: 3px solid #ff9800;
+            padding: 12px;
+            margin-bottom: 20px;
+            border-radius: 4px;
+            color: #666;
+            font-size: 13px;
+        }
+
+        .period-info {
+            background: #e3f2fd;
+            padding: 8px 12px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            font-size: 13px;
+            color: #1976d2;
+        }
+
+        .late-days-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .late-days-list li {
+            padding: 2px 0;
+            font-size: 12px;
+            color: #666;
+        }
+
+        .monthly-controls {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 10px;
+            }
+            
+            .header h1 {
+                font-size: 1.5em;
+            }
+            
+            .section {
+                padding: 15px;
+            }
+            
+            th, td {
+                padding: 8px;
+                font-size: 12px;
+            }
+            
+            .date-controls {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            
+            .monthly-controls {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            
+            .pc-name-input {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Мониторинг опозданий</h1>
+        </div>
+
+        <div class="date-selector">
+            <div class="date-controls">
+                <label>Выберите дату:</label>
+                <input type="date" id="datePicker" class="date-input" onchange="loadData()">
+                <button class="btn btn-outline" onclick="setToday()">Сегодня</button>
+                <button class="btn btn-settings" onclick="openSettings()">Настройки ПК</button>
+            </div>
+        </div>
+
+        <div class="section late" id="lateSection" style="display: none;">
+            <h2>Опоздавшие</h2>
+            <div class="table-wrapper">
+                <table id="lateTable">
+                    <thead>
+                        <tr>
+                            <th>Название ПК</th>
+                            <th>Время включения</th>
+                            <th>Опоздание</th>
+                        </tr>
+                    </thead>
+                    <tbody id="lateTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="section ontime" id="ontimeSection" style="display: none;">
+            <h2>Вовремя</h2>
+            <div class="table-wrapper">
+                <table id="ontimeTable">
+                    <thead>
+                        <tr>
+                            <th>Название ПК</th>
+                            <th>Время включения</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ontimeTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="section monthly" id="monthlySection" style="display: none;">
+            <h2>Статистика опозданий за месяц</h2>
+            <div class="monthly-controls">
+                <label>Выберите месяц:</label>
+                <select id="monthSelect" class="month-select" onchange="loadMonthlyStats()">
+                    <option value="">-- Загрузка месяцев --</option>
+                </select>
+            </div>
+            <div class="period-info" id="periodInfo"></div>
+            <div class="table-wrapper">
+                <table id="monthlyTable">
+                    <thead>
+                        <tr>
+                            <th>Название ПК</th>
+                            <th>Количество опозданий</th>
+                            <th>Даты опозданий</th>
+                        </tr>
+                    </thead>
+                    <tbody id="monthlyTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="settingsModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Настройка ПК</h2>
+                <span class="close" onclick="closeSettings()">&times;</span>
+            </div>
+            <div class="modal-body" id="settingsBody">
+                <div class="loading">Загрузка настроек...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let allPcsList = [];
+        let currentSettings = {};
+        let pcsToDelete = new Set();
+        
+        function escapeHtml(text) {
+            if (!text) return '';
+            return text.replace(/[&<>]/g, function(m) {
+                if (m === '&') return '&amp;';
+                if (m === '<') return '&lt;';
+                if (m === '>') return '&gt;';
+                return m;
+            });
+        }
+
+        function formatTime(bootTimeStr) {
+            const timeMatch = bootTimeStr.match(/(\d{2}:\d{2}):\d{2}$/);
+            return timeMatch ? timeMatch[1] : bootTimeStr.substring(11, 16);
+        }
+
+        function formatDelay(minutes) {
+            if (minutes < 60) return `${minutes} мин`;
+            const hours = Math.floor(minutes / 60);
+            const mins = minutes % 60;
+            return mins === 0 ? `${hours} ч` : `${hours} ч ${mins} мин`;
+        }
+
+        function formatDate(dateStr) {
+            const parts = dateStr.split('-');
+            return `${parts[2]}.${parts[1]}.${parts[0]}`;
+        }
+
+        function getTodayStr() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function setToday() {
+            const today = getTodayStr();
+            document.getElementById('datePicker').value = today;
+            loadData();
+        }
+
+        async function loadAvailableMonths() {
+            try {
+                const response = await fetch('/api/available_months');
+                const data = await response.json();
+                
+                if (data.months && data.months.length > 0) {
+                    const monthSelect = document.getElementById('monthSelect');
+                    
+                    let html = '<option value="">-- Выберите месяц --</option>';
+                    for (const month of data.months) {
+                        const monthNames = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 
+                                           'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+                        const monthName = monthNames[month.month - 1];
+                        html += `<option value="${month.year}-${month.month}">${monthName} ${month.year}</option>`;
+                    }
+                    monthSelect.innerHTML = html;
+                    
+                    // Если есть месяцы, выбираем последний (текущий месяц, если есть данные)
+                    if (data.months.length > 0) {
+                        const latestMonth = data.months[0];
+                        monthSelect.value = `${latestMonth.year}-${latestMonth.month}`;
+                        loadMonthlyStats();
+                    }
+                }
+                document.getElementById('monthlySection').style.display = 'block';
+            } catch (error) {
+                console.error('Ошибка загрузки месяцев:', error);
+            }
+        }
+
+        async function loadData() {
+            const selectedDate = document.getElementById('datePicker').value;
+            if (!selectedDate) {
+                const today = getTodayStr();
+                document.getElementById('datePicker').value = today;
+                selectedDate = today;
+            }
+
+            document.getElementById('lateTableBody').innerHTML = '<tr><td colspan="3" class="loading">Загрузка...</td></tr>';
+            document.getElementById('ontimeTableBody').innerHTML = '<tr><td colspan="2" class="loading">Загрузка...</td></tr>';
+            
+            try {
+                const response = await fetch(`/api/stats/${selectedDate}`);
+                const data = await response.json();
+                
+                if (data.error) {
+                    alert('Ошибка: ' + data.error);
+                    return;
+                }
+                
+                // Опоздавшие
+                const lateBody = document.getElementById('lateTableBody');
+                if (data.late_pcs && data.late_pcs.length > 0) {
+                    let html = '';
+                    for (const pc of data.late_pcs) {
+                        html += `
+                            <tr>
+                                <td class="pc-name">${escapeHtml(pc.pc_name)}</td>
+                                <td>${formatTime(pc.boot_time)}</td>
+                                <td class="delay-time">${formatDelay(pc.delay_minutes)}</td>
+                            </tr>
+                        `;
+                    }
+                    lateBody.innerHTML = html;
+                    document.getElementById('lateSection').style.display = 'block';
+                } else {
+                    lateBody.innerHTML = '<tr><td colspan="3" style="text-align: center;">Нет опоздавших</td></tr>';
+                    document.getElementById('lateSection').style.display = 'block';
+                }
+                
+                // Вовремя
+                const ontimeBody = document.getElementById('ontimeTableBody');
+                if (data.ontime_pcs && data.ontime_pcs.length > 0) {
+                    let html = '';
+                    for (const pc of data.ontime_pcs) {
+                        html += `
+                            <tr>
+                                <td class="pc-name">${escapeHtml(pc.pc_name)}</td>
+                                <td>${formatTime(pc.boot_time)}</td>
+                            </tr>
+                        `;
+                    }
+                    ontimeBody.innerHTML = html;
+                    document.getElementById('ontimeSection').style.display = 'block';
+                } else {
+                    ontimeBody.innerHTML = '<tr><td colspan="2" style="text-align: center;">Нет данных</td></tr>';
+                    document.getElementById('ontimeSection').style.display = 'block';
+                }
+                
+            } catch (error) {
+                console.error('Ошибка:', error);
+                alert('Ошибка: ' + error.message);
+            }
+        }
+
+        async function loadMonthlyStats() {
+            const monthValue = document.getElementById('monthSelect').value;
+            if (!monthValue) {
+                return;
+            }
+            
+            const [year, month] = monthValue.split('-');
+            
+            document.getElementById('monthlyTableBody').innerHTML = '<tr><td colspan="3" class="loading">Загрузка...</td></tr>';
+            
+            try {
+                const response = await fetch(`/api/monthly_stats/${year}/${month}`);
+                const data = await response.json();
+                
+                if (data.error) {
+                    alert('Ошибка: ' + data.error);
+                    return;
+                }
+                
+                const monthNames = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 
+                                   'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+                const monthName = monthNames[parseInt(month) - 1];
+                
+                document.getElementById('periodInfo').innerHTML = `${monthName} ${year} (${data.period.start} - ${data.period.end})`;
+                
+                const monthlyBody = document.getElementById('monthlyTableBody');
+                if (data.stats && data.stats.length > 0) {
+                    let html = '';
+                    for (const pc of data.stats) {
+                        const lateDaysHtml = pc.late_days.map(day => 
+                            `<li>${formatDate(day.date)} (${formatDelay(day.delay_minutes)})</li>`
+                        ).join('');
+                        html += `
+                            <tr>
+                                <td class="pc-name">${escapeHtml(pc.pc_name)}</td>
+                                <td class="late-count">${pc.late_count}</td>
+                                <td><ul class="late-days-list">${lateDaysHtml || '<li>-</li>'}</ul></td>
+                            </tr>
+                        `;
+                    }
+                    monthlyBody.innerHTML = html;
+                } else {
+                    monthlyBody.innerHTML = '<tr><td colspan="3" style="text-align: center;">Нет данных за период</td></tr>';
+                }
+                
+            } catch (error) {
+                console.error('Ошибка:', error);
+                alert('Ошибка: ' + error.message);
+            }
+        }
+
+        function markForDelete(originalName) {
+            if (confirm(`Вы уверены, что хотите удалить ПК "${originalName}"?`)) {
+                pcsToDelete.add(originalName);
+                const pcElement = document.getElementById(`pc_item_${originalName}`);
+                if (pcElement) {
+                    pcElement.style.opacity = '0.5';
+                    pcElement.style.backgroundColor = '#f5f5f5';
+                    const deleteBtn = pcElement.querySelector('.delete-pc-btn');
+                    if (deleteBtn) {
+                        deleteBtn.textContent = 'Отмечен для удаления';
+                        deleteBtn.style.background = '#e0e0e0';
+                        deleteBtn.style.color = '#999';
+                        deleteBtn.disabled = true;
+                    }
+                }
+            }
+        }
+
+        async function openSettings() {
+            document.getElementById('settingsModal').style.display = 'block';
+            pcsToDelete.clear();
+            await loadSettings();
+        }
+        
+        async function loadSettings() {
+            try {
+                const response = await fetch('/api/pc_settings');
+                const data = await response.json();
+                currentSettings = data.settings || {};
+                allPcsList = data.all_pcs || [];
+                
+                if (allPcsList.length === 0) {
+                    document.getElementById('settingsBody').innerHTML = '<div class="loading">Нет зарегистрированных ПК</div>';
+                    return;
+                }
+                
+                let html = `
+                    <div class="info-banner">Настройте отображаемое имя и время начала работы для каждого ПК</div>
+                    <div class="warning-banner">При удалении ПК из настроек, он больше не будет отображаться в статистике</div>
+                `;
+                
+                for (const pc of allPcsList) {
+                    let pcSettings = null;
+                    for (const [key, value] of Object.entries(currentSettings)) {
+                        if (value.original_name === pc) {
+                            pcSettings = value;
+                            break;
+                        }
+                    }
+                    
+                    if (!pcSettings) {
+                        pcSettings = {
+                            original_name: pc,
+                            display_name: pc,
+                            start_hour: 9,
+                            start_minute: 0
+                        };
+                    }
+                    
+                    const displayName = pcSettings.display_name || pc;
+                    
+                    html += `
+                        <div class="pc-settings-item" id="pc_item_${escapeHtml(pc)}">
+                            <h3>${escapeHtml(pc)}</h3>
+                            <div class="settings-row">
+                                <label>Отображаемое имя:</label>
+                                <input type="text" class="pc-name-input" id="name_${escapeHtml(pc)}" value="${escapeHtml(displayName)}" placeholder="Название ПК">
+                            </div>
+                            <div class="settings-row">
+                                <label>Время начала работы:</label>
+                                <input type="number" class="time-input" id="hour_${escapeHtml(pc)}" min="0" max="23" value="${pcSettings.start_hour}"> :
+                                <input type="number" class="time-input" id="minute_${escapeHtml(pc)}" min="0" max="59" value="${pcSettings.start_minute}">
+                            </div>
+                            <div class="settings-row">
+                                <button class="delete-pc-btn" onclick="markForDelete('${escapeHtml(pc)}')">Удалить ПК</button>
+                            </div>
+                        </div>
+                    `;
+                }
+                html += '<button class="save-btn" onclick="saveSettings()">Сохранить все настройки</button>';
+                document.getElementById('settingsBody').innerHTML = html;
+                
+            } catch (error) {
+                console.error('Ошибка загрузки настроек:', error);
+                document.getElementById('settingsBody').innerHTML = '<div class="loading">Ошибка загрузки</div>';
+            }
+        }
+
+        async function saveSettings() {
+            const settings = {};
+            
+            for (const pc of allPcsList) {
+                if (pcsToDelete.has(pc)) {
+                    continue;
+                }
+                
+                const displayName = document.getElementById(`name_${pc}`)?.value;
+                const hour = parseInt(document.getElementById(`hour_${pc}`)?.value) || 9;
+                const minute = parseInt(document.getElementById(`minute_${pc}`)?.value) || 0;
+                
+                const newName = (displayName && displayName.trim()) ? displayName.trim() : pc;
+                settings[newName] = {
+                    original_name: pc,
+                    start_hour: hour,
+                    start_minute: minute,
+                    display_name: newName
+                };
+            }
+            
+            try {
+                const saveResponse = await fetch('/api/pc_settings', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ settings: settings })
+                });
+                const result = await saveResponse.json();
+                if (result.status === 'success') {
+                    if (pcsToDelete.size > 0) {
+                        alert(`Настройки сохранены!\n\nУдалено ПК: ${Array.from(pcsToDelete).join(', ')}`);
+                    } else {
+                        alert('Настройки сохранены!');
+                    }
+                    closeSettings();
+                    loadData();
+                    loadAvailableMonths();
+                } else {
+                    alert('Ошибка сохранения: ' + (result.message || 'Неизвестная ошибка'));
+                }
+            } catch (error) {
+                console.error('Ошибка сохранения:', error);
+                alert('Ошибка: ' + error.message);
+            }
+        }
+
+        function closeSettings() {
+            document.getElementById('settingsModal').style.display = 'none';
+        }
+
+        window.onclick = function(event) {
+            const modal = document.getElementById('settingsModal');
+            if (event.target === modal) closeSettings();
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const today = getTodayStr();
+            document.getElementById('datePicker').value = today;
+            loadData();
+            loadAvailableMonths();
+        });
+    </script>
+</body>
+</html>
